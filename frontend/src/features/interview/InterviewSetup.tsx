@@ -1,140 +1,40 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/Button";
 import { Container, Eyebrow } from "@/components/Container";
 import { ArrowRight } from "@/components/Icons";
 import { TextField } from "@/components/forms/Field";
-import { MAX_RESUME_MB } from "@/lib/site";
+import { MAX_RESUME_MB, siteConfig } from "@/lib/site";
 import { validateResumeFile } from "@/lib/validation";
-import { analyzeResume, type ResumeAnalysisResult } from "@/services/api";
-import { LiveInterviewRoom } from "./LiveInterviewRoom";
 
-const roles = ["Data Analyst", "Python Developer", "Software Developer", "Machine Learning Engineer", "Frontend Developer"];
+const roles = ["Backend Engineer", "Frontend Engineer", "Data Analyst", "Machine Learning Engineer", "Product Manager"];
 
 export function InterviewSetup() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const modeParam = searchParams.get("mode");
-  const startParam = searchParams.get("start");
-
-  const [role, setRole] = useState(() => searchParams.get("role") || "");
+  const [role, setRole] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<{ role?: string; file?: string }>({});
-  const [loading, setLoading] = useState(false);
-  const [serverError, setServerError] = useState("");
-  const [resumeRequiredError, setResumeRequiredError] = useState("");
-  const [result, setResult] = useState<ResumeAnalysisResult | null>(null);
-  const [isLiveInterview, setIsLiveInterview] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
-  function requestStartInterview() {
-    if (!result) {
-      setResumeRequiredError("First upload your resume and complete analysis before starting the interview.");
-      setErrors((prev) => ({ ...prev, file: "First upload your resume" }));
-      router.replace("/interview");
-      const resumeElem = document.getElementById("resume");
-      if (resumeElem) {
-        resumeElem.scrollIntoView({ behavior: "smooth", block: "center" });
-        resumeElem.focus();
-      }
-      return;
-    }
-    setIsLiveInterview(true);
-  }
-
-  // Listen for the custom "start-interview" event triggered by the navbar button
-  useEffect(() => {
-    function onStart() {
-      if (!result) {
-        setResumeRequiredError("First upload your resume and complete analysis before starting the interview.");
-        setErrors((prev) => ({ ...prev, file: "First upload your resume" }));
-        router.replace("/interview");
-        const resumeElem = document.getElementById("resume");
-        if (resumeElem) {
-          resumeElem.scrollIntoView({ behavior: "smooth", block: "center" });
-        }
-      } else {
-        setIsLiveInterview(true);
-      }
-    }
-    window.addEventListener("start-interview", onStart);
-    return () => window.removeEventListener("start-interview", onStart);
-  }, [result, router]);
-
-  // If URL has ?mode=live or ?start=true, enforce that resume analysis must exist first
-  useEffect(() => {
-    if (modeParam === "live" || startParam === "true") {
-      if (!result) {
-        setResumeRequiredError("First upload your resume and complete analysis before starting the interview.");
-        setErrors((prev) => ({ ...prev, file: "First upload your resume" }));
-        router.replace("/interview");
-      } else {
-        setIsLiveInterview(true);
-      }
-    }
-  }, [modeParam, startParam, result, router]);
-
-  const isLive = isLiveInterview && result !== null;
-
-  if (isLive) {
-    return (
-      <LiveInterviewRoom
-        role={role.trim() || result?.comparison.target_role || "Designer"}
-        onExit={() => {
-          setIsLiveInterview(false);
-          router.push("/interview");
-        }}
-      />
-    );
-  }
-
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+  function onSubmit(e: FormEvent) {
     e.preventDefault();
     const next = { role: role.trim() ? undefined : "Enter a target role.", file: validateResumeFile(file, MAX_RESUME_MB) };
     setErrors(next);
-    setServerError("");
-    setResumeRequiredError("");
-    setResult(null);
-    if (next.role || next.file || !file) return;
-
-    setLoading(true);
-    try {
-      setResult(await analyzeResume(file, role.trim()));
-    } catch (error) {
-      setServerError(error instanceof Error ? error.message : "Resume analysis failed. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+    setSubmitted(false);
+    if (next.role || next.file) return;
+    setSubmitted(true);
   }
 
   return (
     <Container className="pb-28 pt-32 md:pt-40">
       <Eyebrow>Interview setup</Eyebrow>
-      <h1 className="mt-6 max-w-3xl font-display text-display">Analyze your resume for a <span className="italic text-cobalt">role.</span></h1>
-      <p className="mt-6 max-w-2xl text-lg text-ink/65">Choose a role and upload your resume to see an evidence-based match analysis.</p>
+      <h1 className="mt-6 max-w-3xl font-display text-display">Set up your practice <span className="italic text-cobalt">interview.</span></h1>
+      <p className="mt-6 max-w-2xl text-lg text-ink/65">Choose a role and add your resume. Your file stays in this browser.</p>
 
       <div className="mt-12 grid gap-10 lg:grid-cols-12">
         <form onSubmit={onSubmit} noValidate className="space-y-6 lg:col-span-7">
-          {resumeRequiredError && (
-            <div
-              role="alert"
-              className="flex items-start gap-3 rounded-2xl border border-bad/30 bg-bad/5 p-4 text-bad shadow-sm"
-            >
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-bad/20 text-bad font-bold text-xs">
-                !
-              </div>
-              <div>
-                <h3 className="font-semibold text-sm">First upload your resume</h3>
-                <p className="mt-0.5 text-xs text-bad/85">
-                  {resumeRequiredError}
-                </p>
-              </div>
-            </div>
-          )}
-
           <div>
-            <TextField label="Target role" list="roles" value={role} onChange={(e) => setRole(e.target.value)} error={errors.role} placeholder="e.g. Python Developer" />
+            <TextField label="Target role" list="roles" value={role} onChange={(e) => setRole(e.target.value)} error={errors.role} placeholder="e.g. Backend Engineer" />
             <datalist id="roles">{roles.map((r) => <option key={r} value={r} />)}</datalist>
           </div>
 
@@ -148,104 +48,26 @@ export function InterviewSetup() {
               aria-invalid={errors.file ? true : undefined}
               className="block w-full rounded-xl border border-dashed border-cobalt/30 bg-card p-5 text-sm text-ink/75 file:mr-4 file:rounded-full file:border-0 file:bg-cobalt file:px-4 file:py-2 file:text-sm file:font-medium file:text-white"
             />
-            {errors.file && <p className="mt-2 text-sm text-red-600 font-medium">{errors.file}</p>}
+            {errors.file && <p className="mt-2 text-sm text-red-600">{errors.file}</p>}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={loading}>
-              {loading ? "Analyzing..." : "Analyze resume"} {!loading && <ArrowRight />}
-            </Button>
-          </div>
+          <Button type="submit">Continue <ArrowRight /></Button>
 
-          {serverError && (
-            <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {serverError}
+          {submitted && (
+            <div role="status" className="rounded-2xl border border-line bg-card p-6">
+              <h2 className="font-display text-3xl">Checks passed. Nothing was uploaded.</h2>
+              <p className="mt-3 text-ink/70">
+                Your file and role stayed in your browser. The resume upload, question generation and analysis services are not built yet, so this is where the interview room would begin.
+              </p>
             </div>
-          )}
-
-          {result && (
-            <section aria-live="polite" className="space-y-5 rounded-2xl border border-line bg-card p-6">
-              <div>
-                <h2 className="font-display text-3xl">
-                  {result.status === "role_match" ? "Strong role match" : "Role match needs work"}
-                </h2>
-                <p className="mt-2 text-ink/70">
-                  {result.comparison.match_score}% match for {result.comparison.target_role}
-                </p>
-                <p className="mt-1 text-xs uppercase tracking-wide text-mute">
-                  Analysis: local NLP
-                </p>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <h3 className="font-medium">Matched skills</h3>
-                  <p className="mt-1 text-sm text-ink/70">
-                    {result.comparison.matched_skills.join(", ") || "No matched skills"}
-                  </p>
-                </div>
-                <div>
-                  <h3 className="font-medium">Skills to build</h3>
-                  <p className="mt-1 text-sm text-ink/70">
-                    {result.comparison.missing_skills.join(", ") || "No missing skills"}
-                  </p>
-                </div>
-              </div>
-
-              {result.suggested_roles.length > 0 && (
-                <div>
-                  <h3 className="font-medium">Other roles to consider</h3>
-                  <ul className="mt-1 space-y-1 text-sm text-ink/70">
-                    {result.suggested_roles.map((suggestion) => (
-                      <li key={suggestion.role}>
-                        <span className="font-medium">{suggestion.role} — {suggestion.match_score}% match</span>
-                        {suggestion.rationale && <span>: {suggestion.rationale}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Start Interview Action Banner (Unlocked after analysis) */}
-              <div className="mt-6 pt-6 border-t border-line flex flex-col sm:flex-row items-center justify-between gap-4 bg-cobalt/5 -mx-6 -mb-6 p-6 rounded-b-2xl">
-                <div>
-                  <h3 className="font-display text-lg text-ink">Ready for your live interview?</h3>
-                  <p className="text-xs text-ink/70">
-                    Resume analyzed successfully ({result.comparison.match_score}% match). Open your camera and start your interview for {result.comparison.target_role}.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  onClick={() => setIsLiveInterview(true)}
-                  className="w-full sm:w-auto shadow-lift flex items-center gap-2"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
-                    <path d="M15 10l5-5v14l-5-5" />
-                    <path d="M4 6h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" />
-                  </svg>
-                  Start Interview <ArrowRight />
-                </Button>
-              </div>
-            </section>
           )}
         </form>
 
-        <aside className="rounded-3xl border border-line bg-card p-8 lg:col-span-5 space-y-6">
-          <div>
-            <h2 className="font-display text-title">Offline NLP resume analysis</h2>
-            <p className="mt-3 text-sm leading-relaxed text-ink/65">
-              Choose from {roles.join(", ")}. Resume skills are identified locally with NLP phrase matching; no AI provider or external analysis API is used.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-line bg-card p-5">
-            <h3 className="font-display text-base text-ink">Interview with Camera</h3>
-            <p className="mt-1.5 text-xs text-ink/70 leading-relaxed">
-              {result
-                ? "Your resume has been analyzed! Click below to open your camera and start the interview."
-                : "Upload your resume first. Once the local NLP analyzer checks your fit, the live camera interview session will unlock."}
-            </p>
-          </div>
+        <aside className="rounded-3xl border border-line bg-card p-8 lg:col-span-5">
+          <h2 className="font-display text-title">Backend integration</h2>
+          <p className="mt-3 text-sm leading-relaxed text-ink/65">
+            Proposed endpoints under <code className="font-mono text-cobalt">{siteConfig.apiBaseUrl}</code>: <code className="font-mono">POST /resumes</code>, <code className="font-mono">POST /sessions</code>. Only <code className="font-mono">GET /health</code> exists today.
+          </p>
         </aside>
       </div>
     </Container>
