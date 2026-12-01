@@ -1,5 +1,8 @@
 import re
 
+import spacy
+from spacy.matcher import PhraseMatcher
+
 ROLE_SKILLS = {
     "data analyst": {
         "python", "sql", "excel", "power bi",
@@ -33,6 +36,17 @@ SKILL_ALIASES = {
     "restful api": "rest api",
 }
 
+_NLP = spacy.blank("en")
+_SKILL_MATCHER = PhraseMatcher(_NLP.vocab, attr="LOWER")
+_SKILL_PHRASES = {
+    skill: skill
+    for skills in ROLE_SKILLS.values()
+    for skill in skills
+}
+_SKILL_PHRASES.update(SKILL_ALIASES)
+for phrase in _SKILL_PHRASES:
+    _SKILL_MATCHER.add(phrase, [_NLP.make_doc(phrase)])
+
 
 def normalize_text(text: str) -> str:
     text = text.lower()
@@ -41,34 +55,12 @@ def normalize_text(text: str) -> str:
 
 
 def extract_skills(resume_text: str) -> list[str]:
-    text = normalize_text(resume_text)
-    found = set()
-
-    all_skills = set()
-    for skills in ROLE_SKILLS.values():
-        all_skills.update(skills)
-
-    for skill in all_skills:
-        pattern = (
-            r"(?<![a-z0-9+#.])"
-            + re.escape(skill)
-            + r"(?![a-z0-9+#.])"
-        )
-
-        if re.search(pattern, text):
-            found.add(skill)
-
-    # Normalize common alternate spellings.
-    for alias, canonical in SKILL_ALIASES.items():
-        pattern = (
-            r"(?<![a-z0-9+#.])"
-            + re.escape(alias)
-            + r"(?![a-z0-9+#.])"
-        )
-        if re.search(pattern, text):
-            found.add(canonical)
-
-    return sorted(found)
+    document = _NLP(resume_text)
+    matches = _SKILL_MATCHER(document)
+    return sorted({
+        _SKILL_PHRASES[_NLP.vocab.strings[match_id]]
+        for match_id, _, _ in matches
+    })
 
 
 def compare_role(

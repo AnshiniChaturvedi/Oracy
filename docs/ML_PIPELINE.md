@@ -1,10 +1,10 @@
 # ML Pipeline
 
-> Design document. No pipeline stage is implemented.
+> Design document. The resume text extraction and local skill-matching stage is implemented; the remaining stages are planned.
 
 ## Stages
 
-1. **Resume parsing** (`ml-engine/resume_parser`): extract text (PDF/DOCX), then use spaCy plus rules to extract skills, experience, education, projects into a structured profile. Output validated against a shared schema. Parsing errors are expected; the user should be able to correct the profile.
+1. **Resume parsing** (`backend/app/api/services/resume_parser.py`, `backend/app/api/services/resume_analyzer.py`): extract text (PDF/DOCX), then use spaCy tokenization and phrase matching against a local skill vocabulary. Experience, education, and project extraction into a structured profile remain planned. Parsing errors are expected; the user should be able to correct the profile.
 2. **Question generation** (`ml-engine/interview_generator`): combine profile, target role, and difficulty. Use an LLM behind an abstraction (`LLMClient` interface, provider chosen by config) with a template/fallback path so the system runs with no external API. Sentence Transformers can help deduplicate and match skills to role requirements.
 3. **Adaptive follow-ups**: after each answer, the evaluator flags gaps (vague, missing example, off-topic); the generator produces a follow-up tied to the gap. Cap follow-up depth.
 4. **Transcription and speech analysis** (`speech-analysis`): Whisper produces the transcript with timestamps; librosa and timestamps give speaking rate, pause counts and durations, filler-word counts, hesitation markers, and simple fluency indicators.

@@ -1,15 +1,49 @@
 import { siteConfig } from "@/lib/site";
 
-/**
- * Thin API client. Only `getHealth` maps to an endpoint that exists today.
- *
- * PROPOSED (not implemented in the backend; see docs/API_DESIGN.md):
- *   POST /resumes, POST /sessions, POST /sessions/{id}/answers,
- *   GET /jobs/{id}, GET /sessions/{id}/readiness, GET /sessions/{id}/feedback,
- *   GET /dashboard/summary, GET /dashboard/sessions
- */
 export async function getHealth(): Promise<{ status: string }> {
   const res = await fetch(`${siteConfig.apiBaseUrl}/health`, { cache: "no-store" });
   if (!res.ok) throw new Error(`Health check failed (${res.status})`);
   return res.json();
+}
+
+export interface ResumeAnalysisResult {
+  status: "role_match" | "role_mismatch";
+  analysis_source: "nlp";
+  resume_skills: string[];
+  comparison: {
+    supported_role: true;
+    target_role: string;
+    match_score: number;
+    matched_skills: string[];
+    missing_skills: string[];
+    extracted_skills: string[];
+  };
+  suggested_roles: {
+    role: string;
+    match_score: number;
+    matched_skills: string[];
+    rationale?: string;
+  }[];
+}
+
+export async function analyzeResume(file: File, targetRole: string): Promise<ResumeAnalysisResult> {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("target_role", targetRole);
+
+  const response = await fetch(`${siteConfig.apiBaseUrl}/resumes/analyze`, {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errorData = (await response.json().catch(() => null)) as { detail?: unknown } | null;
+    throw new Error(
+      typeof errorData?.detail === "string"
+        ? errorData.detail
+        : `Resume analysis failed with status ${response.status}`,
+    );
+  }
+
+  return response.json() as Promise<ResumeAnalysisResult>;
 }
