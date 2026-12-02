@@ -13,9 +13,21 @@ const variants: Record<Variant, string> = {
   ghost: "text-ink/80 hover:text-cobalt",
 };
 
-export function ButtonLink({ href, variant = "primary", className = "", children }: { href: string; variant?: Variant; className?: string; children: ReactNode }) {
+export function ButtonLink({
+  href,
+  variant = "primary",
+  className = "",
+  children,
+  onClick,
+}: {
+  href: string;
+  variant?: Variant;
+  className?: string;
+  children: ReactNode;
+  onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+}) {
   return (
-    <Link href={href} className={`${base} ${variants[variant]} ${className}`}>
+    <Link href={href} onClick={onClick} className={`${base} ${variants[variant]} ${className}`}>
       {children}
     </Link>
   );

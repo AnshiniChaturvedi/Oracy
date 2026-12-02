@@ -50,7 +50,16 @@ export function Navbar() {
           {session ? (
             <>
               <ButtonLink href="/dashboard" variant="ghost">Dashboard</ButtonLink>
-              <ButtonLink href="/interview">Start Interview</ButtonLink>
+              <ButtonLink
+                href="/interview?mode=live"
+                onClick={() => {
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent("start-interview"));
+                  }
+                }}
+              >
+                Start Interview
+              </ButtonLink>
             </>
           ) : (
             <>
@@ -91,7 +100,15 @@ export function Navbar() {
           </li>
         </ul>
         <div className="mt-10">
-          <ButtonLink href={session ? "/interview" : "/signup"} className="w-full">
+          <ButtonLink
+            href={session ? "/interview?mode=live" : "/signup"}
+            onClick={() => {
+              if (session && typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("start-interview"));
+              }
+            }}
+            className="w-full"
+          >
             {session ? "Start Interview" : "Get Started"}
           </ButtonLink>
         </div>
